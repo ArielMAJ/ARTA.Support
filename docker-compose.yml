@@ -1,0 +1,36 @@
+# For your own computer. The passwords here are only for it
+services:
+  support:
+    build: .
+    environment:
+      POSTGRES_HOST: db
+      PROJECTS: ${PROJECTS:-}
+      JIRA_URL: ${JIRA_URL:-}
+      JIRA_SITE: ${JIRA_SITE:-}
+      JIRA_EMAIL: ${JIRA_EMAIL:-}
+      JIRA_API_TOKEN: ${JIRA_API_TOKEN:-}
+      NOTIFICATIONS_URL: ${NOTIFICATIONS_URL:-}
+      NOTIFICATIONS_API_KEY: ${NOTIFICATIONS_API_KEY:-}
+      ENABLE_DOCS: "true"
+    ports: ["127.0.0.1:${SUPPORT_PORT:-3011}:3000"]
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  db:
+    image: postgres:16.3-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: support
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 3s
+      retries: 20
+
+volumes:
+  data:
