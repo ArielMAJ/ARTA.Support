@@ -61,6 +61,7 @@ async def test_goes_to_jira_and_to_the_email(client, outside):
         assert said in about
     assert "Vazio" not in about
     [email] = outside.emails
+    assert "to" not in email
     assert email["subject"] == "Novo chamado em Gestao: Serviço com fotos não é salvo"
     assert email["link"] == "https://example.atlassian.net/browse/SUP-1"
     # What was only for the team isn't kept here
@@ -292,3 +293,11 @@ def test_the_version_is_the_same_everywhere():
 
     project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
     assert project["version"] == Config.VERSION
+
+
+async def test_the_emails_can_go_to_someone_else(client, outside, monkeypatch):
+    monkeypatch.setattr(Config, "REPORTS_TO", "help@example.com")
+    ticket = {"owner": "a", "person": "1", "title": "Broken", "text": "It is"}
+    sent = await client.put(f"/tickets/{uuid4()}", json=ticket)
+    assert sent.status_code == 200
+    assert [email["to"] for email in outside.emails] == ["help@example.com"]

@@ -78,3 +78,5 @@ class Config:
     NOTIFICATIONS_URL = _text("NOTIFICATIONS_URL").rstrip("/")
     NOTIFICATIONS_API_KEY = _text("NOTIFICATIONS_API_KEY")
     NOTIFICATIONS_BYPASS_SECRET = _text("NOTIFICATIONS_BYPASS_SECRET")
+    # Who gets them. ARTA.Notifications has to allow it, and has its own too
+    REPORTS_TO = _text("REPORTS_TO")
