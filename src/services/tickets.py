@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.config.projects import Project
 from src.database.engine import session
 from src.database.models import File, Message, Ticket
-from src.exceptions.errors import ApiError, NotFound, TooMany
+from src.exceptions.errors import ApiError, Closed, NotFound, TooMany
 from src.schemas.tickets import (
     MessageIn,
     MessageOut,
@@ -33,6 +33,8 @@ from src.services import files, jira, mail
 
 CHECK_AGAIN = timedelta(seconds=20)
 MOST_SHOWN = 100
+TIME_TO_ANSWER = timedelta(days=7)
+"""To say if what was solved works"""
 IN_A_DAY = {Ticket: 20, Message: 100}
 
 
@@ -118,6 +120,8 @@ async def say(
         if known and known.ticket_id != ticket.id:
             raise NotFound()
         if not known:
+            if _is_closed(ticket):
+                raise Closed()
             await _require_room(db, project, new, Message)
             await _say(db, project, ticket.id, message_id, new)
     await _deliver(project, ticket_id)
@@ -128,6 +132,8 @@ async def reopen(project: Project, whose: Whose, ticket_id: UUID) -> WholeTicket
     """It was solved, and it isn't."""
     async with session() as db:
         ticket = await _find(db, project, whose, ticket_id)
+        if _is_closed(ticket):
+            raise Closed()
         if ticket.status == "solved":
             if ticket.jira_key:
                 try:
@@ -203,6 +209,15 @@ async def of_person(project: Project, whose: Whose) -> list[TicketOut]:
     return [_shown(one, [last[one.id]] if one.id in last else []) for one in found]
 
 
+def _is_closed(ticket: Ticket) -> bool:
+    """The person said that it works, or had time to say that it doesn't. Only the team
+    opens it again, in Jira."""
+    if ticket.status != "solved":
+        return False
+    late = datetime.now(UTC) - TIME_TO_ANSWER
+    return bool(ticket.closed_at or (ticket.solved_at and ticket.solved_at < late))
+
+
 def _shown(ticket: Ticket, messages: list[Message]) -> TicketOut:
     said = [one.text for one in messages if one.author == "team"]
     news = ticket.team_at
@@ -215,7 +230,7 @@ def _shown(ticket: Ticket, messages: list[Message]) -> TicketOut:
         solved_at=ticket.solved_at,
         updated_at=max(filter(None, (ticket.created_at, news))),
         has_news=bool(news and news > ticket.seen_at),
-        is_closed=bool(ticket.closed_at),
+        is_closed=_is_closed(ticket),
         answer=said[-1] if said else "",
     )
 
