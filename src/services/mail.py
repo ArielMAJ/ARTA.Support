@@ -35,6 +35,8 @@ async def report(
         "language": "pt-BR",
         "idempotency_key": key,
     }
+    if Config.REPORTS_TO:
+        body["to"] = Config.REPORTS_TO
     if rows:
         shown = [(name, value) for name, value in rows if value][:30]
         body["parts"] = [{"title": "Quem abriu", "rows": shown}]
