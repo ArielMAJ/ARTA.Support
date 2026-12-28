@@ -31,8 +31,8 @@ All but the last need the header `API-KEY`. `owner` and `person` are ids of the 
 | `GET /tickets?owner=&person=` | The ones of a person, with `has_news` and `is_closed` |
 | `GET /tickets/{id}?owner=&person=` | One, with its messages. After it there are no news |
 | `PUT /tickets/{id}/messages/{id}` | Another message of the person: `{"owner", "person", "text", "files"}` |
-| `POST /tickets/{id}/reopen` | It wasn't solved. Moves it back in Jira |
-| `POST /tickets/{id}/close` | The person was told that it was solved |
+| `POST /tickets/{id}/reopen` | It wasn't solved. Moves it back in Jira. Not after it is closed |
+| `POST /tickets/{id}/close` | The person says that it works. It is also closed 7 days after it was solved. Then it takes no more messages (`409 TICKET_CLOSED`), unless the team moves it back in Jira |
 | `GET /health`, `GET /ready` | It is running, and what it needs works |
 
 ```json

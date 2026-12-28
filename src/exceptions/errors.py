@@ -38,6 +38,11 @@ class NotFound(ApiError):
     status, code, message = 404, "NOT_FOUND", "There is nothing here."
 
 
+class Closed(ApiError):
+    status, code = 409, "TICKET_CLOSED"
+    message = "This ticket ended. Open another one."
+
+
 class TooMany(ApiError):
     status, code, message = 429, "TOO_MANY_REQUESTS", "Too many for one day."
 

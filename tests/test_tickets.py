@@ -126,6 +126,38 @@ async def test_says_that_there_are_news_until_they_are_seen(client, outside):
     assert one["is_closed"]
 
 
+@pytest.mark.parametrize("is_late", [False, True])
+async def test_one_that_ended_takes_nothing_more(client, outside, is_late):
+    ticket = await opened(client)
+    path = f"/tickets/{ticket['id']}"
+    outside.move("SUP-1", "Done")
+    await look(client, ticket)
+    said = f"{path}/messages/{uuid4()}"
+    hello = {**ANA, "text": "Oi"}
+    # Until then they can still talk about it
+    assert (await client.put(said, json=hello)).status_code == 200
+    if is_late:
+        async with engine.begin() as db:
+            week = "UPDATE tickets SET solved_at = solved_at - interval '7 days'"
+            await db.execute(text(week))
+    else:
+        await client.post(f"{path}/close", json=ANA)
+    assert (await look(client, ticket)).json()["is_closed"]
+    for refused in (
+        await client.put(f"{path}/messages/{uuid4()}", json=hello),
+        await client.post(f"{path}/reopen", json=ANA),
+    ):
+        assert refused.status_code == 409
+        assert refused.json()["error"]["code"] == "TICKET_CLOSED"
+    # The same one again, whose answer was lost, isn't another one
+    assert (await client.put(said, json=hello)).status_code == 200
+    # The team still can
+    outside.move("SUP-1", "In Progress")
+    assert not (await look(client, ticket)).json()["is_closed"]
+    fresh = f"{path}/messages/{uuid4()}"
+    assert (await client.put(fresh, json=hello)).status_code == 200
+
+
 async def test_can_be_opened_again(client, outside):
     ticket = await opened(client)
     outside.move("SUP-1", "Done")
